@@ -312,17 +312,22 @@ class DynamicMotionDataset3D(Dataset):
             logger.error(f"Failed to load data for clip {idx}: {e}")
             raise RuntimeError(f"Data loading failed for clip {idx}") from e
 
+        # Check the complete trial before slicing. A short first clip can
+        # otherwise conceal missing frames later in the recording.
+        frames = len(markers_h36m)
+        if len(markers_2d) != frames:
+            raise ValueError(
+                f"{clip_info['markers_2d_file']}: got {len(markers_2d)} 2D frames, expected {frames} "
+                f"to match {clip_info['source_file']}"
+            )
+        if p2mm_per_frame.shape != (frames,):
+            raise ValueError(
+                f"{clip_info['source_file']}: expected p2mm shape ({frames},), got {p2mm_per_frame.shape}"
+            )
+
         # Extract clip using frame indices
         clipped_3d = markers_h36m[clip_info["frame_indices"]]
         clipped_2d = markers_2d[clip_info["frame_indices"]]
-
-        # Validate p2mm format - should be per-frame array, not scalar
-        if np.isscalar(p2mm_per_frame) or p2mm_per_frame.ndim == 0:
-            raise ValueError(
-                f"p2mm should be a per-frame array with shape ({len(markers_h36m)},), "
-                f"but got scalar value: {p2mm_per_frame}. "
-                f"This indicates a problem in the preprocessing step."
-            )
 
         # Use frame-specific p2mm values
         clipped_p2mm = p2mm_per_frame[clip_info["frame_indices"]]
