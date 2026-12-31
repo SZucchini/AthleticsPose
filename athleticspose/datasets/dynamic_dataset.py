@@ -159,6 +159,9 @@ class DynamicMotionDataset3D(Dataset):
         clips = []
         stride = self.cfg.stride_train if self.split == "train" else self.cfg.stride_test
 
+        if self.split == "test" and (stride <= 0 or self.cfg.clip_length <= 0):
+            raise ValueError("Test stride and clip length must be positive")
+
         # Scan all .npz files in gt_markers3d_by_cam
         marker_pattern = os.path.join(self.cfg.data_root, "gt_markers3d_by_cam", "**", "*.npz")
         for source_file in glob.glob(marker_pattern, recursive=True):
@@ -218,38 +221,24 @@ class DynamicMotionDataset3D(Dataset):
                         }
                     )
             else:
-                # Test: handle frame shortage with zero padding
-                if total_frames >= self.cfg.clip_length:
-                    # Sufficient frames available
-                    clip_indices_list = split_clips(total_frames, self.cfg.clip_length, stride)
-                    for frame_indices in clip_indices_list:
-                        clips.append(
-                            {
-                                "source_file": source_file,
-                                "markers_2d_file": markers_2d_file,
-                                "camera_idx": camera_idx,
-                                "frame_indices": list(frame_indices),
-                                "action": action,
-                                "subject": subject,
-                                "date": date,
-                                "needs_padding": False,
-                            }
-                        )
-                else:
-                    # Frame shortage: use all frames and pad with zeros
-                    clips.append(
-                        {
-                            "source_file": source_file,
-                            "markers_2d_file": markers_2d_file,
-                            "camera_idx": camera_idx,
-                            "frame_indices": list(range(total_frames)),
-                            "action": action,
-                            "subject": subject,
-                            "date": date,
-                            "needs_padding": True,
-                            "target_length": self.cfg.clip_length,
-                        }
-                    )
+                # Test clips must use the recorded frames, not training-time resampling.
+                for start in range(0, total_frames, stride):
+                    stop = min(start + self.cfg.clip_length, total_frames)
+                    clip = {
+                        "source_file": source_file,
+                        "markers_2d_file": markers_2d_file,
+                        "camera_idx": camera_idx,
+                        "frame_indices": list(range(start, stop)),
+                        "action": action,
+                        "subject": subject,
+                        "date": date,
+                        "needs_padding": stop - start < self.cfg.clip_length,
+                    }
+                    if clip["needs_padding"]:
+                        clip["target_length"] = self.cfg.clip_length
+                    clips.append(clip)
+                    if stop == total_frames:
+                        break
 
         return clips
 
