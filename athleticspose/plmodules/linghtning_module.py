@@ -49,7 +49,7 @@ class LightningPose3D(pl.LightningModule):
         self.train_step_cnt = 0
         self.val_epoch_mpjpe = 0
         self.val_epoch_pa_mpjpe = 0
-        self.val_step_cnt = 0
+        self.val_clip_cnt = 0
 
     def configure_optimizers(self):
         """Configure the optimizer."""
@@ -111,20 +111,22 @@ class LightningPose3D(pl.LightningModule):
         # pred_2 = flip_data(pred_flip)
         # pred = (pred_1 + pred_2) / 2
         mpjpe, pa_mpjpe = self.calculate_metrics(pred, y, p2mm, norm_scale, valid_length)
-        self.val_epoch_mpjpe += mpjpe.item()
-        self.val_epoch_pa_mpjpe += pa_mpjpe.item()
-        self.val_step_cnt += 1
+        # calculate_metrics averages over clips, including in a smaller final batch.
+        batch_size = pred.shape[0]
+        self.val_epoch_mpjpe += mpjpe.item() * batch_size
+        self.val_epoch_pa_mpjpe += pa_mpjpe.item() * batch_size
+        self.val_clip_cnt += batch_size
         return {"mpjpe": mpjpe, "pa_mpjpe": pa_mpjpe}
 
     def on_validation_epoch_end(self):
         """On validation epoch end."""
-        self.val_epoch_mpjpe /= self.val_step_cnt
-        self.val_epoch_pa_mpjpe /= self.val_step_cnt
+        self.val_epoch_mpjpe /= self.val_clip_cnt
+        self.val_epoch_pa_mpjpe /= self.val_clip_cnt
         self.log("val/epoch/mpjpe", self.val_epoch_mpjpe)
         self.log("val/epoch/pa_mpjpe", self.val_epoch_pa_mpjpe)
         self.val_epoch_mpjpe = 0.0
         self.val_epoch_pa_mpjpe = 0.0
-        self.val_step_cnt = 0
+        self.val_clip_cnt = 0
 
     def calculate_metrics(self, pred, y, p2mm, norm_scale, valid_length):
         """Calculate validation metrics with padding mask."""
