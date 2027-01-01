@@ -109,6 +109,13 @@ uv run python scripts/predict.py prediction=from_2d_markers prediction.input.mar
 uv run python scripts/analyze_predictions.py data/AthleticsPoseDataset/predictions
 ```
 
+By default the analysis covers `hurdle`, `sd`, `sprint`, `racewalk` and `running`. Prediction can also produce other events, such as `discus` and `shotput`. The analysis prints how many files it excludes for each extra action. To include all predicted actions, use a separate report directory:
+
+```bash
+uv run python scripts/analyze_predictions.py data/AthleticsPoseDataset/predictions --all-actions --output_dir work_dir/all_actions
+```
+
+The overall and grouped metrics then include frames from all successfully processed files. The same ground truth, bounding box and camera metadata requirements apply. Camera groups describe the recording setup. The athlete's orientation may vary during a throw.
 
 ## TODO
 
