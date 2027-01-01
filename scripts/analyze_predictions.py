@@ -224,11 +224,12 @@ def find_prediction_directories(base_dir: Path) -> List[Path]:
     return prediction_dirs
 
 
-def find_prediction_files(pred_dir: Path) -> List[Tuple[Path, str, str]]:
+def find_prediction_files(pred_dir: Path, *, all_actions: bool = False) -> List[Tuple[Path, str, str]]:
     """Find all prediction files in a directory.
 
     Args:
         pred_dir (Path): Prediction directory
+        all_actions: Include action directories outside the original five.
 
     Returns:
         List[Tuple[Path, str, str]]: List of (file_path, action, subject)
@@ -249,6 +250,19 @@ def find_prediction_files(pred_dir: Path) -> List[Tuple[Path, str, str]]:
             subject = subject_dir.name
             for file_path in subject_dir.glob("*.npy"):
                 files.append((file_path, action, subject))
+
+    # Prediction runs on every action for the selected test subjects.
+    # Keep the original order and scope unless extra actions are requested.
+    for action_dir in sorted(pred_dir.iterdir()):
+        if action_dir.name in target_actions or not action_dir.is_dir():
+            continue
+        extra = sorted(path for path in action_dir.glob("*/*.npy") if path.is_file())
+        if not extra:
+            continue
+        if all_actions:
+            files.extend((path, action_dir.name, path.parent.name) for path in extra)
+        else:
+            print(f"Excluded {action_dir.name} predictions: {len(extra)} (use --all-actions to include)")
 
     return files
 
@@ -387,7 +401,12 @@ def process_single_file(
 
 
 def analyze_prediction_directory(
-    pred_dir: Path, gt_base_dir: Path, bbox_base_dir: Path, verbose: bool = False
+    pred_dir: Path,
+    gt_base_dir: Path,
+    bbox_base_dir: Path,
+    verbose: bool = False,
+    *,
+    all_actions: bool = False,
 ) -> Dict:
     """Analyze all files in a prediction directory.
 
@@ -396,6 +415,7 @@ def analyze_prediction_directory(
         gt_base_dir (Path): Base directory for GT files
         bbox_base_dir (Path): Base directory for bbox files
         verbose (bool): Whether to print verbose output
+        all_actions: Include action directories outside the original five.
 
     Returns:
         Dict: Analysis results
@@ -404,7 +424,7 @@ def analyze_prediction_directory(
     print(f"Analyzing {pred_dir.name}...")
 
     # Find all prediction files
-    pred_files = find_prediction_files(pred_dir)
+    pred_files = find_prediction_files(pred_dir, all_actions=all_actions)
     print(f"Found {len(pred_files)} prediction files")
 
     # Process each file
@@ -744,6 +764,11 @@ def main():
         default="work_dir/analysis_results",
         help="Output directory for results",
     )
+    parser.add_argument(
+        "--all-actions",
+        action="store_true",
+        help="Include all predicted actions instead of only hurdle, sd, sprint, racewalk and running",
+    )
     parser.add_argument("--verbose", action="store_true", help="Print verbose output")
 
     args = parser.parse_args()
@@ -773,7 +798,9 @@ def main():
     all_results = []
     for pred_dir in pred_dirs:
         try:
-            result = analyze_prediction_directory(pred_dir, gt_base_dir, bbox_base_dir, args.verbose)
+            result = analyze_prediction_directory(
+                pred_dir, gt_base_dir, bbox_base_dir, args.verbose, all_actions=args.all_actions
+            )
             all_results.append(result)
             print_results(result)
             save_results(result, output_dir)
