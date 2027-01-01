@@ -176,8 +176,8 @@ def aggregate_metrics(mpjpe_values: List[float], p_mpjpe_values: List[float]) ->
         return {"mpjpe": 0.0, "p_mpjpe": 0.0, "count": 0}
 
     return {
-        "mpjpe": np.mean(mpjpe_values),
-        "p_mpjpe": np.mean(p_mpjpe_values),
+        "mpjpe": float(np.mean(mpjpe_values)),
+        "p_mpjpe": float(np.mean(p_mpjpe_values)),
         "count": len(mpjpe_values),
     }
 
