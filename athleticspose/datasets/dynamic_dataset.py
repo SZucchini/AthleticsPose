@@ -345,10 +345,16 @@ class DynamicMotionDataset3D(Dataset):
                 clipped_p2mm = np.pad(clipped_p2mm, pad_width_scale, mode="constant", constant_values=0)
 
         # Normalize 3D keypoints
-        label3d_norm, norm_scale = normalize_kpts(clipped_3d)
+        try:
+            label3d_norm, norm_scale = normalize_kpts(clipped_3d)
+        except ValueError as exc:
+            raise ValueError(f"Invalid 3D clip {idx} in {clip_info['source_file']}: {exc}") from exc
 
         score2d = clipped_2d.copy()[:, :, 2]
-        input2d, _ = normalize_kpts(clipped_2d)
+        try:
+            input2d, _ = normalize_kpts(clipped_2d)
+        except ValueError as exc:
+            raise ValueError(f"Invalid 2D clip {idx} in {clip_info['markers_2d_file']}: {exc}") from exc
         input2d[:, :, 2] = score2d
 
         # Data augmentation (flip processing)
