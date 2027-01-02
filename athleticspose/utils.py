@@ -81,9 +81,14 @@ def normalize_kpts(kpts: np.ndarray) -> tuple[np.ndarray, float]:
         kpts_norm: The normalized keypoints. The shape is (T, 17, 3).
         norm_scale: The normalization scale used for denormalization.
 
+    Raises:
+        ValueError: If the clip has zero or non-finite root-relative XY extent.
+
     """
     kpts = kpts - kpts[:, 0:1, :]
     norm_scale = np.max(np.abs(kpts[:, :, :2]))
+    if not np.isfinite(norm_scale) or norm_scale == 0:
+        raise ValueError(f"Expected a finite, positive root-relative XY scale, got {norm_scale}")
     kpts_norm = kpts / norm_scale
     return kpts_norm, norm_scale
 
